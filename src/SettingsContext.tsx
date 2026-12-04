@@ -1,5 +1,5 @@
 // src/SettingsContext.tsx
-import React, { createContext, useContext, useEffect, useReducer } from 'react';
+import React, { createContext, useContext, useEffect, useReducer, useState, useCallback } from 'react';
 import { call } from '@decky/api';
 import { GameTranslatorLogic } from './Translator';
 import { InputMode } from './Input';
@@ -124,9 +124,28 @@ interface SettingsContextType {
     settings: Settings;
     updateSetting: (key: keyof Settings, value: any, label?: string) => Promise<boolean>;
     initialized: boolean;
+    loadError: string | null;
+    retryLoad: () => void;
 }
 
 const SettingsContext = createContext<SettingsContextType | undefined>(undefined);
+
+// 为 Decky RPC 增加超时保护，避免后端首次解压依赖或异常时前端永久卡在“加载中”
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error(`请求超时 (${timeoutMs}ms)`)), timeoutMs);
+        promise.then(
+            (val) => {
+                clearTimeout(timer);
+                resolve(val);
+            },
+            (err) => {
+                clearTimeout(timer);
+                reject(err);
+            }
+        );
+    });
+}
 
 // Create the provider component
 interface SettingsProviderProps {
@@ -139,13 +158,35 @@ export const SettingsProvider: React.FC<SettingsProviderProps> = ({
                                                                       logic
                                                                   }) => {
     const [settings, dispatch] = useReducer(settingsReducer, initialSettings);
+    const [loadError, setLoadError] = useState<string | null>(null);
 
-    // Load all settings at once
-    const loadAllSettings = async () => {
+    // Load all settings at once (带自动重试，兼容首次安装解压 184MB 运行时的短暂耗时)
+    const loadAllSettings = useCallback(async () => {
+        dispatch({ type: 'SET_INITIALIZED', initialized: false });
+        setLoadError(null);
+        const maxAttempts = 3;
+        let lastError: unknown = null;
+
         try {
-            const serverSettings = await call<[], any>('get_all_settings');
+            let serverSettings: any = null;
+            for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+                try {
+                    serverSettings = await withTimeout(call<[], any>('get_all_settings'), 6000);
+                    if (serverSettings && typeof serverSettings === 'object' && Object.keys(serverSettings).length > 0) {
+                        lastError = null;
+                        break;
+                    }
+                    lastError = new Error('后端返回空配置');
+                } catch (err) {
+                    lastError = err;
+                    logger.warn('SettingsContext', `Attempt ${attempt}/${maxAttempts} to load settings failed`, err);
+                }
+                if (attempt < maxAttempts) {
+                    await new Promise((r) => setTimeout(r, 1500));
+                }
+            }
 
-            if (serverSettings) {
+            if (serverSettings && !lastError) {
 
                 // Map backend settings to frontend settings
                 const mappedSettings: Partial<Settings> = {
@@ -237,14 +278,18 @@ export const SettingsProvider: React.FC<SettingsProviderProps> = ({
                 logger.info('SettingsContext', 'All settings loaded successfully');
                 logger.logObject('SettingsContext', 'Settings', mappedSettings);
             } else {
-                logger.error('SettingsContext', 'Failed to load settings');
+                const detail = lastError instanceof Error ? lastError.message : '后端未响应';
+                logger.error('SettingsContext', 'Failed to load settings', lastError);
+                setLoadError(detail);
             }
         } catch (error) {
+            const detail = error instanceof Error ? error.message : String(error);
             logger.error('SettingsContext', 'Error loading settings', error);
+            setLoadError(detail);
         } finally {
             dispatch({ type: 'SET_INITIALIZED', initialized: true });
         }
-    };
+    }, [logic]);
 
     // Update a single setting
     const updateSetting = async (key: keyof Settings, value: any, label?: string): Promise<boolean> => {
@@ -421,13 +466,15 @@ export const SettingsProvider: React.FC<SettingsProviderProps> = ({
     // Initialize settings on mount
     useEffect(() => {
         loadAllSettings();
-    }, []);
+    }, [loadAllSettings]);
 
     return (
         <SettingsContext.Provider value={{
             settings,
             updateSetting,
-            initialized: settings.initialized
+            initialized: settings.initialized,
+            loadError,
+            retryLoad: () => { loadAllSettings(); }
         }}>
             {children}
         </SettingsContext.Provider>

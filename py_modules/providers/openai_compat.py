@@ -4,16 +4,15 @@
 
 import asyncio
 import base64
-import io
 import ipaddress
 import json
 import logging
 import re
+import struct
 from typing import List, Optional
 from urllib.parse import urlparse
 
 import requests
-from PIL import Image
 
 from .base import (
     OCRProvider,
@@ -278,16 +277,50 @@ def _probe_openai_endpoint(api_key: str, base_url: str, model: str, default_url:
     return False, f"接口错误 ({resp.status_code})"
 
 
+def _get_jpeg_dimensions(data: bytes) -> tuple:
+    """纯标准库解析 JPEG SOF 标记段获取宽高，避免在 Decky Python 3.11 主进程导入 cp313 Pillow 崩溃。"""
+    if len(data) < 4 or data[:2] != b"\xff\xd8":
+        return 0, 0
+    sof_markers = {
+        0xC0, 0xC1, 0xC2, 0xC3,
+        0xC5, 0xC6, 0xC7,
+        0xC9, 0xCA, 0xCB,
+        0xCD, 0xCE, 0xCF,
+    }
+    pos = 2
+    size = len(data)
+    while pos < size:
+        if data[pos] != 0xFF:
+            pos += 1
+            continue
+        while pos < size and data[pos] == 0xFF:
+            pos += 1
+        if pos >= size:
+            break
+        marker = data[pos]
+        pos += 1
+        if marker in (0xD8, 0xD9, 0x01) or (0xD0 <= marker <= 0xD7):
+            if marker == 0xD9:
+                break
+            continue
+        if pos + 2 > size:
+            break
+        seg_len = struct.unpack(">H", data[pos:pos + 2])[0]
+        if seg_len < 2 or pos + seg_len > size:
+            break
+        if marker in sof_markers and seg_len >= 7:
+            height, width = struct.unpack(">HH", data[pos + 3:pos + 7])
+            return width, height
+        pos += seg_len
+    return 0, 0
+
+
 def _get_image_dimensions(image_data: bytes) -> tuple:
-    """获取图片宽高，先走高速 PNG 头解析，非 PNG 时回退 Pillow 解码。"""
+    """纯标准库获取图片宽高（PNG / JPEG），确保兼容 Decky Loader 的 Python 3.11 主进程。"""
     w, h = _get_png_dimensions(image_data)
     if w > 0 and h > 0:
         return w, h
-    try:
-        with Image.open(io.BytesIO(image_data)) as img:
-            return img.size
-    except Exception:
-        return 0, 0
+    return _get_jpeg_dimensions(image_data)
 
 
 class OpenAITranslateProvider(TranslationProvider):

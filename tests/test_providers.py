@@ -1,15 +1,14 @@
+import ast
 import asyncio
 import hashlib
-import io
 import json
 import os
+import struct
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
-
-from PIL import Image
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 PY_MODULES_DIR = PROJECT_ROOT / "py_modules"
@@ -29,6 +28,7 @@ from providers import (  # noqa: E402
     TencentTranslateProvider,
 )
 from providers.openai_compat import (  # noqa: E402
+    _get_image_dimensions,
     _strip_thinking_tags,
     build_chat_completions_url,
     build_models_url,
@@ -49,9 +49,16 @@ def _make_mock_response(status_code=200, json_data=None, text=""):
 
 
 def _make_test_png_bytes(width=200, height=100) -> bytes:
-    buf = io.BytesIO()
-    Image.new("RGB", (width, height), color=(10, 20, 30)).save(buf, format="PNG")
-    return buf.getvalue()
+    """纯标准库构造最小 PNG IHDR 字节头，不依赖 Pillow。"""
+    ihdr_data = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    return b"\x89PNG\r\n\x1a\n" + struct.pack(">I", len(ihdr_data)) + b"IHDR" + ihdr_data + b"\x00\x00\x00\x00"
+
+
+def _make_test_jpeg_bytes(width=1280, height=800) -> bytes:
+    """纯标准库构造含 SOF0 标记段的最小 JPEG 字节头。"""
+    sof0_payload = struct.pack(">BHHB", 8, height, width, 3) + b"\x01\x11\x00" * 3
+    sof0_seg = b"\xff\xc0" + struct.pack(">H", len(sof0_payload) + 2) + sof0_payload
+    return b"\xff\xd8" + b"\xff\xe0\x00\x04\x00\x00" + sof0_seg + b"\xff\xd9"
 
 
 class TestOpenAICompatProviders(unittest.TestCase):
@@ -79,6 +86,42 @@ class TestOpenAICompatProviders(unittest.TestCase):
     def test_strip_thinking_tags(self):
         raw = "<think>internal reasoning</think>\n[\"开始游戏\", \"设置\"]"
         self.assertEqual(_strip_thinking_tags(raw), '["开始游戏", "设置"]')
+
+    def test_image_dimension_parsing_png_and_jpeg(self):
+        self.assertEqual(_get_image_dimensions(_make_test_png_bytes(1280, 800)), (1280, 800))
+        self.assertEqual(_get_image_dimensions(_make_test_jpeg_bytes(1920, 1080)), (1920, 1080))
+        self.assertEqual(_get_image_dimensions(b"not-an-image"), (0, 0))
+
+    def test_no_cp313_c_extensions_at_top_level(self):
+        """确保 Decky Python 3.11 主进程导入的模块不在顶层导入 cp313 C 扩展（如 PIL/numpy/onnxruntime）。"""
+        forbidden = {"PIL", "numpy", "onnxruntime", "ctranslate2", "cv2", "sentencepiece", "rapidocr"}
+        checked_files = [
+            PROJECT_ROOT / "main.py",
+            PY_MODULES_DIR / "providers" / "__init__.py",
+            PY_MODULES_DIR / "providers" / "base.py",
+            PY_MODULES_DIR / "providers" / "openai_compat.py",
+            PY_MODULES_DIR / "providers" / "tencent_translate.py",
+            PY_MODULES_DIR / "providers" / "baidu_translate.py",
+            PY_MODULES_DIR / "providers" / "translation_cache.py",
+            PY_MODULES_DIR / "providers" / "gemini_vision.py",
+            PY_MODULES_DIR / "providers" / "google_ocr.py",
+            PY_MODULES_DIR / "providers" / "google_translate.py",
+            PY_MODULES_DIR / "providers" / "free_translate.py",
+            PY_MODULES_DIR / "providers" / "ocrspace.py",
+            PY_MODULES_DIR / "providers" / "rapidocr_provider.py",
+            PY_MODULES_DIR / "providers" / "chromescreenai_provider.py",
+            PY_MODULES_DIR / "providers" / "ct2_translate.py",
+        ]
+        for file_path in checked_files:
+            tree = ast.parse(file_path.read_text(encoding="utf-8"))
+            for node in tree.body:
+                if isinstance(node, ast.Import):
+                    for alias in node.names:
+                        top = alias.name.split(".")[0]
+                        self.assertNotIn(top, forbidden, f"{file_path.name} top-level imported {top}")
+                elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                    top = node.module.split(".")[0]
+                    self.assertNotIn(top, forbidden, f"{file_path.name} top-level imported {top}")
 
     def test_translate_batch_success_and_length_mismatch_fallback(self):
         provider = OpenAITranslateProvider(

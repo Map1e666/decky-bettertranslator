@@ -7,6 +7,7 @@ import {
 } from "@decky/api";
 
 import {
+    ButtonItem,
     PanelSection,
     PanelSectionRow,
     staticClasses,
@@ -54,7 +55,7 @@ const IconGear = () => (
 
 // Main plugin component
 const GameTranslator: VFC<{ logic: GameTranslatorLogic }> = ({ logic }) => {
-    const { settings, initialized } = useSettings();
+    const { settings, initialized, loadError, retryLoad } = useSettings();
     const [overlayVisible, setOverlayVisible] = useState<boolean>(logic.isOverlayVisible());
     const [inputDiagnostics, setInputDiagnostics] = useState<any>(null);
     const [providerStatus, setProviderStatus] = useState<any>(null);
@@ -170,7 +171,26 @@ const GameTranslator: VFC<{ logic: GameTranslatorLogic }> = ({ logic }) => {
         return (
             <PanelSection>
                 <PanelSectionRow>
-                    <div>加载中...</div>
+                    <div style={{ fontSize: "13px" }}>正在加载插件后端...（首次启动解压运行时需等待数秒）</div>
+                </PanelSectionRow>
+            </PanelSection>
+        );
+    }
+
+    if (loadError) {
+        return (
+            <PanelSection title="后端连接异常">
+                <PanelSectionRow>
+                    <div style={{ fontSize: "12px", color: "#ff6b6b", lineHeight: "1.5" }}>
+                        无法连接到插件 Python 后端（{loadError}）。
+                        <br />
+                        若为首次安装，请稍等几秒后重试，或重启 Decky Loader 服务。
+                    </div>
+                </PanelSectionRow>
+                <PanelSectionRow>
+                    <ButtonItem layout="below" onClick={retryLoad}>
+                        重新连接后端
+                    </ButtonItem>
                 </PanelSectionRow>
             </PanelSection>
         );

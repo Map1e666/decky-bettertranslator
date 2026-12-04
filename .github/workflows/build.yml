@@ -63,6 +63,17 @@ jobs:
       - name: Run backend unit tests
         run: PYTHONPATH=dependencies_build/py_modules python -m unittest discover -s tests -v
 
+      - name: Verify Decky Python 3.11 import safety (no top-level cp313 C extensions)
+        run: |
+          PYTHONPATH=py_modules:dependencies_build/py_modules python -c "
+          import sys
+          for mod in ('PIL', 'numpy', 'onnxruntime', 'ctranslate2', 'cv2', 'sentencepiece'):
+              sys.modules[mod] = None
+          import providers
+          assert providers.ProviderManager is not None
+          print('Decky cp311 import-safety check passed!')
+          "
+
       - name: Install cp311 packages for Decky Loader runtime
         run: |
           pip install evdev-binary -t dependencies_build/py_modules --no-cache-dir --python-version 3.11 --only-binary=:all: --platform manylinux_2_28_x86_64 --no-deps
