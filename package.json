@@ -1,0 +1,61 @@
+{
+  "name": "decky-bettertranslator",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "SteamOS / Steam Deck real-time game translation plugin (Chinese UI + OpenAI-compatible / Tencent / Baidu / Offline OCR & Translation), based on cat-in-a-box/Decky-Translator",
+  "scripts": {
+    "build": "shx rm -rf dist && rollup -c",
+    "watch": "rollup -c -w",
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "build:deck": "wsl -e sh -c \"rm -rf out node_modules && ./cli/decky plugin build . -o ./out\""
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Map1e666/decky-bettertranslator.git"
+  },
+  "keywords": [
+    "decky",
+    "plugin",
+    "translation",
+    "language-learning",
+    "steam-deck",
+    "deck"
+  ],
+  "author": "Map1e666 (based on cat-in-a-box)",
+  "license": "GNU GPLv3",
+  "bugs": {
+    "url": "https://github.com/Map1e666/decky-bettertranslator/issues"
+  },
+  "homepage": "https://github.com/Map1e666/decky-bettertranslator",
+  "devDependencies": {
+    "@decky/api": "^1.1.3",
+    "@decky/rollup": "^1.0.1",
+    "@decky/ui": "^4.11.1",
+    "@types/react": "16.14.0",
+    "@types/react-dom": "^19.1.2",
+    "@types/webpack": "^5.28.0",
+    "rollup": "^4.24.0",
+    "shx": "^0.3.4",
+    "tslib": "^2.4.0",
+    "typescript": "^5.6.0"
+  },
+  "dependencies": {
+    "qrcode.react": "^4.2.0",
+    "react-icons": "^4.4.0"
+  },
+  "pnpm": {
+    "peerDependencyRules": {
+      "ignoreMissing": [
+        "react",
+        "react-dom"
+      ]
+    }
+  },
+  "remote_binary": [
+    {
+      "name": "plugin-dependencies.tar.gz",
+      "url": "https://github.com/cat-in-a-box/Decky-Translator/releases/download/0.9.1/plugin-dependencies.tar.gz",
+      "sha256hash": "9348f327816abf8de7abd7a4f44a1f625b6fc5c762be2c0f4a479dded4979ba6"
+    }
+  ]
+}

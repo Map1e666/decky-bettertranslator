@@ -1,0 +1,11 @@
+{
+  "name": "Decky BetterTranslator",
+  "author": "Map1e666 (based on cat-in-a-box/Decky-Translator)",
+  "api_version": 1,
+  "flags": [],
+  "publish": {
+    "tags": ["Translation"],
+    "description": "SteamOS / Steam Deck 实时游戏翻译插件（支持 OpenAI 兼容、腾讯云、百度翻译与本地离线引擎）",
+    "image": "https://raw.githubusercontent.com/Map1e666/decky-bettertranslator/main/assets/store-image.png"
+  }
+}
