@@ -48,7 +48,8 @@ def _should_extract_dependencies():
         return True  # Dependencies were updated, need to re-extract
 
     # Check if all expected directories exist (partial extraction detection)
-    if not all(os.path.exists(d) for d in [BIN_PY_MODULES_DIR, BIN_RAPIDOCR_DIR, BIN_PYTHON_DIR]):
+    # 注意：plugin-dependencies.tar.gz 仅包含 py_modules 与 python313，不包含 rapidocr，避免每次启动重复解压
+    if not all(os.path.exists(d) for d in [BIN_PY_MODULES_DIR, BIN_PYTHON_DIR]):
         return True  # Some directories missing, need to re-extract
 
     return False  # Already extracted and up-to-date

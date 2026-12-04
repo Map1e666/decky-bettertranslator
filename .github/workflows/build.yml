@@ -182,6 +182,37 @@ jobs:
           rm -rf _staging
           unzip -l "Decky BetterTranslator.zip" | head -5
 
+      - name: Build standalone offline zip (no remote_binary download)
+        run: |
+          python - << 'EOF'
+          import json
+          import shutil
+          import zipfile
+          from pathlib import Path
+
+          lite_zip = Path("out/Decky BetterTranslator.zip")
+          offline_zip = Path("out/Decky BetterTranslator Offline.zip")
+          deps_tar = Path("plugin-dependencies.tar.gz")
+
+          with zipfile.ZipFile(lite_zip, "r") as zin, zipfile.ZipFile(
+              offline_zip, "w", compression=zipfile.ZIP_DEFLATED
+          ) as zout:
+              for item in zin.infolist():
+                  data = zin.read(item.filename)
+                  if item.filename == "decky-bettertranslator/package.json":
+                      pkg = json.loads(data.decode("utf-8"))
+                      pkg["remote_binary"] = []
+                      data = (json.dumps(pkg, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+                  zout.writestr(item, data)
+              zout.write(
+                  deps_tar,
+                  arcname="decky-bettertranslator/bin/plugin-dependencies.tar.gz",
+                  compress_type=zipfile.ZIP_STORED,
+              )
+
+          print(f"Created offline zip: {offline_zip} ({offline_zip.stat().st_size} bytes)")
+          EOF
+
       - name: Upload plugin artifact
         uses: actions/upload-artifact@v4
         with:
@@ -219,6 +250,7 @@ jobs:
           tag_name: ${{ needs.build.outputs.version }}
           token: ${{ secrets.RELEASE_TOKEN || github.token }}
           files: |
+            Decky BetterTranslator Offline.zip
             Decky BetterTranslator.zip
             plugin-dependencies.tar.gz
           draft: true

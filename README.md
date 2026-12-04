@@ -96,12 +96,27 @@ python scripts/package_steamos_zip.py --bundle-deps
 
 本仓库 [`.github/workflows/build.yml`](.github/workflows/build.yml) 会在每次推送至 `main` 时自动在 Ubuntu runner 上运行前端构建、Python 单元测试、依赖精简打包并输出 `decky-bettertranslator-plugin` 与 `plugin-dependencies` 产物（通过 `workflow_dispatch` 填写 `release_version` 可发布 GitHub Release）。
 
-### 安装到 Steam Deck
+### 安装到 Steam Deck（强烈推荐离线完整包）
 1. 确保 Steam Deck 已安装 **[Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader)**。
-2. 将构建好的 `.zip` 安装包传输到 Steam Deck（或直接下载 Actions / Release 中的 ZIP）。
-3. 在游戏模式下按 `...` 键打开快捷菜单 → 进入 **Decky** 标签页 → 点击右上角 **齿轮图标** → 开启 **开发者模式（Developer Mode）**。
-4. 进入 **开发者（Developer）** 标签页 → 选择 **从 ZIP 文件安装插件（Install Plugin from ZIP file）** → 选中安装包确认安装。
-5. 若安装的是 `--lite` 包且 Steam Deck 无法直连 GitHub 下载 `remote_binary`，请改用 `--bundle-deps` 生成的 `standalone.zip` 离线包安装。
+2. 前往本仓库 [Releases](https://github.com/Map1e666/decky-bettertranslator/releases) 页面下载安装包：
+   - **国内网络强烈推荐：`Decky.BetterTranslator.Offline.zip`**（约 187MB，已内置 Linux 运行时且清空了 `remote_binary`，安装全程**零联网请求**，彻底避免卡 95% / 下载失败）。
+   - 若设备有稳定外网/透明代理，也可选用 `Decky.BetterTranslator.zip`（约 2.6MB，安装时由 Decky 在线拉取 `plugin-dependencies.tar.gz`）。
+3. 将下载好的 `.zip` 传输到 Steam Deck（如 `/home/deck/Downloads/`）。
+4. 在游戏模式下按 `...` 键打开快捷菜单 → 进入 **Decky** 标签页 → 点击右上角 **齿轮图标** → 开启 **开发者模式（Developer Mode）**。
+5. 进入 **开发者（Developer）** 标签页 → 选择 **从 ZIP 文件安装插件（Install Plugin from ZIP file）** → 选中 `Decky.BetterTranslator.Offline.zip` 确认安装。
+
+#### 安装排错 / 桌面模式手动安装兜底
+如果 Decky UI 安装仍无响应或提示报错，可切换至 **Desktop Mode（桌面模式）** 打开 Konsole 终端直接手动部署并查看日志：
+```bash
+# 1. 直接将离线包解压到 Decky 插件目录
+unzip -o ~/Downloads/Decky.BetterTranslator.Offline.zip -d ~/homebrew/plugins/
+
+# 2. 重启 Decky Loader 服务（输入你的 sudo 密码）
+sudo systemctl restart plugin_loader
+
+# 3. 如需排查报错，查看 Decky 加载日志
+journalctl -u plugin_loader -n 100 --no-pager
+```
 
 ---
 

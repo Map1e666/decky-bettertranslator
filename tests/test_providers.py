@@ -348,6 +348,8 @@ class TestSteamOSPackager(unittest.TestCase):
         self.assertFalse(package_steamos_zip.should_include_relpath("assets/screenshot_1.jpg"))
 
     def test_build_and_validate_zip_with_temp_dist(self):
+        import zipfile
+
         dist_dir = PROJECT_ROOT / "dist"
         index_js = dist_dir / "index.js"
         created_dummy = False
@@ -362,6 +364,28 @@ class TestSteamOSPackager(unittest.TestCase):
                 package_steamos_zip.build_zip(PROJECT_ROOT, out_zip, bundle_deps=False)
                 package_steamos_zip.validate_zip(out_zip)
                 self.assertTrue(out_zip.is_file())
+
+                # 验证离线完整包会内嵌 bin/plugin-dependencies.tar.gz 并清空 remote_binary
+                fake_deps = Path(tmp) / "plugin-dependencies.tar.gz"
+                fake_deps.write_bytes(b"fake-tar-gz-bytes")
+                offline_zip = Path(tmp) / "test-offline.zip"
+                package_steamos_zip.build_zip(
+                    PROJECT_ROOT,
+                    offline_zip,
+                    bundle_deps=True,
+                    deps_archive_override=fake_deps,
+                )
+                package_steamos_zip.validate_zip(offline_zip)
+                with zipfile.ZipFile(offline_zip, "r") as zf:
+                    names = set(zf.namelist())
+                    self.assertIn(
+                        f"{package_steamos_zip.PLUGIN_INNER_DIR}/bin/plugin-dependencies.tar.gz",
+                        names,
+                    )
+                    pkg = json.loads(
+                        zf.read(f"{package_steamos_zip.PLUGIN_INNER_DIR}/package.json").decode("utf-8")
+                    )
+                    self.assertEqual(pkg.get("remote_binary"), [])
         finally:
             if created_dummy:
                 index_js.unlink(missing_ok=True)

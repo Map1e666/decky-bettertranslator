@@ -126,20 +126,39 @@ def build_zip(
     project_root: Path,
     output_zip: Path,
     bundle_deps: bool = False,
+    deps_archive_override: Path = None,
 ) -> Path:
     """生成可供 SteamOS Decky Loader 直接安装的 ZIP 安装包。"""
     entries = collect_plugin_entries(project_root)
 
+    deps_archive = None
     if bundle_deps:
-        deps_archive = ensure_upstream_dependencies(project_root)
-        entries.append((deps_archive, f"{PLUGIN_INNER_DIR}/bin/{deps_archive.name}"))
+        deps_archive = deps_archive_override or ensure_upstream_dependencies(project_root)
 
+    pkg_arcname = f"{PLUGIN_INNER_DIR}/package.json"
     output_zip.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(output_zip, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         for src, arcname in entries:
             # 强制使用 POSIX 斜杠，确保 Windows 打包产物可在 SteamOS 正常解压
             arcname = arcname.replace("\\", "/")
-            zf.write(src, arcname=arcname)
+            if bundle_deps and arcname == pkg_arcname:
+                # 离线包已内置运行时，清空 remote_binary 以免 Decky Loader 仍尝试联网下载 184MB 依赖包
+                pkg_data = json.loads(src.read_text(encoding="utf-8"))
+                pkg_data["remote_binary"] = []
+                zf.writestr(
+                    arcname,
+                    json.dumps(pkg_data, ensure_ascii=False, indent=2) + "\n",
+                )
+            else:
+                zf.write(src, arcname=arcname)
+
+        if deps_archive is not None:
+            # 对已压缩的 .tar.gz 使用 ZIP_STORED 存储，加快 Decky 解压并避免二次压缩开销
+            zf.write(
+                deps_archive,
+                arcname=f"{PLUGIN_INNER_DIR}/bin/{deps_archive.name}",
+                compress_type=zipfile.ZIP_STORED,
+            )
 
     return output_zip
 
