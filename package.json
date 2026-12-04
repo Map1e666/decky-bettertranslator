@@ -54,8 +54,8 @@
   "remote_binary": [
     {
       "name": "plugin-dependencies.tar.gz",
-      "url": "https://github.com/cat-in-a-box/Decky-Translator/releases/download/0.9.1/plugin-dependencies.tar.gz",
-      "sha256hash": "9348f327816abf8de7abd7a4f44a1f625b6fc5c762be2c0f4a479dded4979ba6"
+      "url": "https://github.com/Map1e666/decky-bettertranslator/releases/download/1.0.0/plugin-dependencies.tar.gz",
+      "sha256hash": "40c9edf44c53866683b6f5170d5a8a55795544508e047781a2f7a4ac86be2424"
     }
   ]
 }
