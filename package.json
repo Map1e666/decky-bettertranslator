@@ -1,6 +1,6 @@
 {
   "name": "decky-bettertranslator",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "module",
   "description": "SteamOS / Steam Deck real-time game translation plugin (Chinese UI + OpenAI-compatible / Tencent / Baidu / Offline OCR & Translation), based on cat-in-a-box/Decky-Translator",
   "scripts": {
@@ -54,8 +54,8 @@
   "remote_binary": [
     {
       "name": "plugin-dependencies.tar.gz",
-      "url": "https://github.com/Map1e666/decky-bettertranslator/releases/download/1.0.0/plugin-dependencies.tar.gz",
-      "sha256hash": "40c9edf44c53866683b6f5170d5a8a55795544508e047781a2f7a4ac86be2424"
+      "url": "https://github.com/Map1e666/decky-bettertranslator/releases/download/1.0.1/plugin-dependencies.tar.gz",
+      "sha256hash": "1f53039b0fe22f4805be975743744b620c561ab9ad5b6f323745318dcdfa36ef"
     }
   ]
 }
